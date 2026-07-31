@@ -106,6 +106,13 @@ bool PiDjIpcServer::start(QString* error) {
             }
             return false;
         }
+        if (probe.error() != QLocalSocket::ServerNotFoundError &&
+                probe.error() != QLocalSocket::ConnectionRefusedError) {
+            if (error) {
+                *error = QStringLiteral("Could not verify that the existing Pi DJ IPC socket is stale");
+            }
+            return false;
+        }
         if (!QLocalServer::removeServer(m_socketPath)) {
             if (error) {
                 *error = QStringLiteral("Could not remove stale Pi DJ IPC socket");
@@ -229,6 +236,9 @@ QByteArray PiDjIpcServer::process(const QByteArray& frame) {
     const QJsonObject& object = request->object;
 
     if (command == QStringLiteral("load")) {
+        if (m_loading) {
+            return fail(QStringLiteral("track load already in progress"));
+        }
         const QString path = validateTrackPath(object.value(QStringLiteral("path")).toString(),
                 m_bufferRoot,
                 &validationError);
@@ -240,6 +250,9 @@ QByteArray PiDjIpcServer::process(const QByteArray& frame) {
         m_pPlay->set(0);
         m_pLoopEnabled->set(0);
         m_pPlayerManager->slotLoadToDeck(path, 1);
+    } else if (command != QStringLiteral("hello") && command != QStringLiteral("state") &&
+            command != QStringLiteral("stop") && !m_ownedTrack) {
+        return fail(QStringLiteral("no loaded track"));
     } else if (command == QStringLiteral("play")) {
         m_pPlay->set(1);
     } else if (command == QStringLiteral("pause")) {
