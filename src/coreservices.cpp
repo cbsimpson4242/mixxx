@@ -24,6 +24,7 @@
 #include "mixer/playerinfo.h"
 #include "mixer/playermanager.h"
 #include "moc_coreservices.cpp"
+#include "pidj/pidjipcserver.h"
 #include "preferences/dialog/dlgpreferences.h"
 #include "preferences/settingsmanager.h"
 #ifdef __MODPLUG__
@@ -53,6 +54,7 @@
 
 #if defined(Q_OS_LINUX) && QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
 #include <X11/Xlibint.h>
+
 #include <QtX11Extras/QX11Info>
 
 #include "engine/channelhandle.h"
@@ -584,9 +586,26 @@ void CoreServices::initialize(QApplication* pApp) {
     // the uninitialized singleton instance!
     m_pPlayerManager->bindToLibrary(m_pLibrary.get());
 
+    const QString piDjSocketPath = qEnvironmentVariable("MIXXX_PI_DJ_SOCKET");
+    if (!piDjSocketPath.isEmpty()) {
+        const QString piDjBufferRoot = qEnvironmentVariable(
+                "MIXXX_PI_DJ_BUFFER_ROOT",
+                QStringLiteral("/run/custom-cdj-deck/deck-buffer"));
+        m_pPiDjIpcServer = std::make_unique<pidj::PiDjIpcServer>(
+                m_pPlayerManager.get(), piDjSocketPath, piDjBufferRoot, this);
+        QString error;
+        if (!m_pPiDjIpcServer->start(&error)) {
+            kLogger.critical() << "Pi DJ IPC adapter failed to start:" << error;
+            m_pPiDjIpcServer.reset();
+        } else {
+            kLogger.info() << "Pi DJ IPC adapter listening on" << piDjSocketPath;
+        }
+    }
+
     bool musicDirAdded = false;
 
-    if (m_pTrackCollectionManager->internalCollection()->loadRootDirs().isEmpty()) {
+    if (piDjSocketPath.isEmpty() &&
+            m_pTrackCollectionManager->internalCollection()->loadRootDirs().isEmpty()) {
         // TODO(XXX) this needs to be smarter, we can't distinguish between an empty
         // path return value (not sure if this is normally possible, but it is
         // possible with the Windows 7 "Music" library, which is what
@@ -731,11 +750,11 @@ void CoreServices::initializeKeyboard() {
 void CoreServices::slotOptionsKeyboard(bool toggle) {
     UserSettingsPointer pConfig = m_pSettingsManager->settings();
     if (toggle) {
-        //qDebug() << "Enable keyboard shortcuts/mappings";
+        // qDebug() << "Enable keyboard shortcuts/mappings";
         m_pKeyboardEventFilter->setKeyboardConfig(m_pKbdConfig.get());
         pConfig->set(ConfigKey("[Keyboard]", "Enabled"), ConfigValue(1));
     } else {
-        //qDebug() << "Disable keyboard shortcuts/mappings";
+        // qDebug() << "Disable keyboard shortcuts/mappings";
         m_pKeyboardEventFilter->setKeyboardConfig(m_pKbdConfigEmpty.get());
         pConfig->set(ConfigKey("[Keyboard]", "Enabled"), ConfigValue(0));
     }
@@ -791,6 +810,9 @@ void CoreServices::finalize() {
 
     qDebug() << t.elapsed(false).debugMillisWithUnit() << "saving configuration";
     m_pSettingsManager->save();
+
+    qDebug() << t.elapsed(false).debugMillisWithUnit() << "deleting Pi DJ IPC adapter";
+    m_pPiDjIpcServer.reset();
 
     // SoundManager depend on Engine and Config
     qDebug() << t.elapsed(false).debugMillisWithUnit() << "deleting SoundManager";

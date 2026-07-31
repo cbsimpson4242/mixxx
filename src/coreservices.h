@@ -28,6 +28,9 @@ namespace mixxx {
 class ControlIndicatorTimer;
 class DbConnectionPool;
 class ScreensaverManager;
+namespace pidj {
+class PiDjIpcServer;
+}
 
 class CoreServices : public QObject {
     Q_OBJECT
@@ -142,6 +145,8 @@ class CoreServices : public QObject {
     std::shared_ptr<ConfigObject<ConfigValueKbd>> m_pKbdConfigEmpty;
 
     std::shared_ptr<mixxx::ScreensaverManager> m_pScreensaverManager;
+
+    std::unique_ptr<pidj::PiDjIpcServer> m_pPiDjIpcServer;
 
     std::unique_ptr<SkinControls> m_pSkinControls;
     std::unique_ptr<ControlPushButton> m_pTouchShift;

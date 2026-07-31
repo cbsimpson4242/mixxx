@@ -803,6 +803,8 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/controllers/scripting/legacy/scriptconnectionjsproxy.cpp
   src/controllers/softtakeover.cpp
   src/coreservices.cpp
+  src/pidj/pidjipcserver.cpp
+  src/pidj/pidjprotocol.cpp
   src/database/mixxxdb.cpp
   src/database/schemamanager.cpp
   src/dialog/dlgabout.cpp
@@ -2193,6 +2195,7 @@ if(BUILD_TESTING)
     src/test/mock_networkaccessmanager.cpp
     src/test/musicbrainzrecordingstasktest.cpp
     src/test/performancetimer_test.cpp
+    src/test/pidjprotocoltest.cpp
     src/test/playcountertest.cpp
     src/test/playermanagertest.cpp
     src/test/playlisttest.cpp
